@@ -79,7 +79,7 @@ cp server/runtime.conf.example server/runtime.conf
 chmod 600 server/runtime.conf
 ```
 
-编辑 `server/runtime.conf`，**至少要改这三项**：
+编辑 `server/runtime.conf`，**以下几项必须填写**：
 
 ```ini
 # 生成：node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -127,7 +127,13 @@ ssh -N -L 4980:127.0.0.1:4980 <user>@<your-server>
 
 **若确实要直接对公网开放**（不推荐，务必配合 HTTPS），需要三处同时放开：
 
-1. `deploy/nginx-ts3-panel.conf` 里把 `listen 127.0.0.1:4980;` 改成 `listen 4980; listen [::]:4980;`
+1. `deploy/nginx-ts3-panel.conf` 里把监听地址从 127.0.0.1 改成所有网卡：
+
+   ```nginx
+   listen 4980;
+   listen [::]:4980;
+   ```
+
 2. `sudo ufw allow 4980/tcp`
 3. 云厂商控制台安全组放行 `4980/tcp`
 
