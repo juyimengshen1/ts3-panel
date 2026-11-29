@@ -1,0 +1,122 @@
+/* ============ 设计令牌 ============
+   两套主题共用同一批变量名，通过 data-theme 切换。
+   组件里禁止硬编码颜色，一律 var(--color-*)。
+*/
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* 背景层 */
+  --color-bg: #0b0f14;
+  --color-bg-soft: #0e141b;
+  --color-surface: #121821;
+  --color-surface-2: #171f2a;
+  --color-surface-3: #1d2734;
+
+  /* 边框 */
+  --color-border: #1f2937;
+  --color-border-strong: #2c3a4d;
+
+  /* 文字 */
+  --color-text: #e6edf6;
+  --color-text-soft: #a9b7c9;
+  --color-text-muted: #6d7d92;
+  --color-text-inverse: #0b0f14;
+
+  /* 主色 */
+  --color-primary: #4f8cff;
+  --color-primary-soft: rgba(79, 140, 255, 0.14);
+  --color-primary-strong: #3b78ea;
+  --color-primary-text: #ffffff;
+
+  /* 语义色 */
+  --color-success: #34d399;
+  --color-success-soft: rgba(52, 211, 153, 0.14);
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgba(251, 191, 36, 0.14);
+  --color-danger: #f87171;
+  --color-danger-soft: rgba(248, 113, 113, 0.14);
+  --color-info: #38bdf8;
+  --color-info-soft: rgba(56, 189, 248, 0.14);
+
+  /* 阴影 & 焦点 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --focus-ring: 0 0 0 3px rgba(79, 140, 255, 0.35);
+
+  --overlay: rgba(4, 7, 11, 0.72);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f6f8fb;
+  --color-bg-soft: #eef2f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8fafc;
+  --color-surface-3: #eff4fa;
+
+  --color-border: #e4e9f2;
+  --color-border-strong: #cfd8e6;
+
+  --color-text: #0f172a;
+  --color-text-soft: #475569;
+  --color-text-muted: #7b8798;
+  --color-text-inverse: #ffffff;
+
+  --color-primary: #2563eb;
+  --color-primary-soft: rgba(37, 99, 235, 0.1);
+  --color-primary-strong: #1d4ed8;
+  --color-primary-text: #ffffff;
+
+  --color-success: #0f9f6e;
+  --color-success-soft: rgba(15, 159, 110, 0.12);
+  --color-warning: #b45309;
+  --color-warning-soft: rgba(180, 83, 9, 0.12);
+  --color-danger: #dc2626;
+  --color-danger-soft: rgba(220, 38, 38, 0.1);
+  --color-info: #0284c7;
+  --color-info-soft: rgba(2, 132, 199, 0.1);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 16px 48px rgba(15, 23, 42, 0.12);
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.25);
+
+  --overlay: rgba(15, 23, 42, 0.4);
+}
+
+:root {
+  /* 圆角 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* 字体 */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, 'Consolas', monospace;
+
+  /* 布局 */
+  --sidebar-w: 240px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 64px;
+  --content-max: 1440px;
+
+  /* 动效 */
+  --transition-fast: 150ms ease;
+  --transition-base: 220ms ease;
+}

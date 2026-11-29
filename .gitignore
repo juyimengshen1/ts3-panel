@@ -1,0 +1,40 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 构建产物
+web/dist/
+web/.vite/
+*.tsbuildinfo
+
+# 运行时配置（含明文密钥，绝不能提交）
+server/runtime.conf
+server/env.local
+server/.env
+server/.env.*
+!server/runtime.conf.example
+
+# 审计日志与运行时数据
+server/data/
+*.jsonl
+audit*.jsonl
+
+# 本地验收配置（覆盖真实容器名/密码）
+deploy/verify.local.sh
+
+# 内部构建契约（含真实主机与凭据，不对外）
+CONTRACT.md
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# 编辑器
+.vscode/
+.idea/
+*.code-workspace

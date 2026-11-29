@@ -1,0 +1,22 @@
+{
+  "name": "ts3-panel-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TeamSpeak 3 administration panel backend",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "hash": "node src/scripts/hash-password.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.24.1"
+  }
+}

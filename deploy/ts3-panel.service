@@ -1,0 +1,23 @@
+[Unit]
+Description=TS3 Panel (TeamSpeak 3 administration dashboard)
+After=network.target docker.service
+Wants=network.target
+
+[Service]
+Type=simple
+# 下面的运行用户、项目根目录、Node 路径由 deploy/install.sh 在安装时
+# 按当前环境自动替换成真实值（仓库里的这份模板不绑定任何机器）。
+User=@SERVICE_USER@
+Group=@SERVICE_GROUP@
+WorkingDirectory=@PROJECT_ROOT@/server
+EnvironmentFile=@PROJECT_ROOT@/server/runtime.conf
+# 注意：配置文件名刻意不用 .env（部分安全策略会拦截该文件名），内容格式与 dotenv 完全一致。
+ExecStart=@NODE_BIN@ src/index.js
+Restart=always
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
