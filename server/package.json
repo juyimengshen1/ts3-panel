@@ -2,6 +2,7 @@
   "name": "ts3-panel-server",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "TeamSpeak 3 administration panel backend",
   "main": "src/index.js",
