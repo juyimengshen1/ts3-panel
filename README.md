@@ -121,6 +121,14 @@ ssh -N -L 4980:127.0.0.1:4980 <user>@<your-server>
 # 保持这条命令不退出，然后本地浏览器打开 http://127.0.0.1:4980/
 ```
 
+Windows 上可以直接用 [`deploy/ts3-panel-tunnel.ps1`](deploy/ts3-panel-tunnel.ps1) 一键完成「建隧道 + 就绪后自动打开浏览器」：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\ts3-panel-tunnel.ps1 -Server <your-server> -User <user>
+```
+
+脚本逻辑：本地端口已有可用面板则直接打开浏览器；否则启动 `ssh -N -L`（免密或按提示输入密码），后台轮询 `/api/health` 就绪后自动打开默认浏览器；按 Ctrl+C 或关窗口即断开。可用 `-LocalPort` / `-RemotePort` / `-SshPort` / `-IdentityFile` 调整参数，`-NoBrowser` 只建隧道不弹浏览器。
+
 **方式二：域名反向代理**（有域名/证书时）
 
 在 nginx 或 1Panel 里新建站点，把域名反代到 `http://127.0.0.1:4980`，申请证书启用 HTTPS，并把 `runtime.conf` 里的 `COOKIE_SECURE` 改为 `1`。
