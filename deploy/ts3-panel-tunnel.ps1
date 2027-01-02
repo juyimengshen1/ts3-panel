@@ -38,6 +38,9 @@
 .PARAMETER NoBrowser
     只建立隧道，不自动打开浏览器。
 
+.PARAMETER DryRun
+    只打印将要执行的 ssh 命令并退出，不建立隧道（排查参数用）。
+
 .EXAMPLE
     .\ts3-panel-tunnel.ps1 -Server your-server.example.com -User ubuntu
 
@@ -54,7 +57,8 @@ param(
     [string]$IdentityFile = '',
     [int]$WaitSeconds = 180,
     [switch]$NoBrowser,
-    [switch]$WatchOnly
+    [switch]$WatchOnly,
+    [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -144,13 +148,7 @@ if (Test-TcpPort -Target '127.0.0.1' -Port $LocalPort) {
     exit 1
 }
 
-$psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-if (-not (Test-Path -LiteralPath $psExe)) { $psExe = 'powershell.exe' }
-$quotedScript = '"' + $PSCommandPath + '"'
-$watchArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $quotedScript, '-WatchOnly', '-LocalPort', $LocalPort, '-WaitSeconds', $WaitSeconds)
-if ($NoBrowser) { $watchArgs += '-NoBrowser' }
-$watcher = Start-Process -FilePath $psExe -ArgumentList $watchArgs -PassThru -WindowStyle Hidden
-
+# ---------- 组装 ssh 参数（先组装；-DryRun 只打印不执行）----------
 $sshArgs = @(
     '-N',
     '-L', ("{0}:127.0.0.1:{1}" -f $LocalPort, $RemotePort),
@@ -160,10 +158,9 @@ $sshArgs = @(
     '-o', 'ServerAliveCountMax=3',
     '-o', 'ConnectTimeout=10'
 )
-# 未显式指定密钥时，自动使用本机免密专用密钥
-if ([string]::IsNullOrWhiteSpace($IdentityFile)) {
-    $defaultKeyDir = Join-Path $env:LOCALAPPDATA 'TS3Panel\ssh'
-    $defaultKey = Join-Path $defaultKeyDir 'ts3panel_tunnel'
+# 未显式指定密钥时，自动使用本机免密专用密钥（%LOCALAPPDATA% 缺失时安全跳过）
+if ([string]::IsNullOrWhiteSpace($IdentityFile) -and -not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+    $defaultKey = Join-Path (Join-Path $env:LOCALAPPDATA 'TS3Panel\ssh') 'ts3panel_tunnel'
     if (Test-Path -LiteralPath $defaultKey) { $IdentityFile = $defaultKey }
 }
 
@@ -173,16 +170,23 @@ if (-not [string]::IsNullOrWhiteSpace($IdentityFile)) {
         Write-Host ("指定的私钥不存在：{0}" -f $IdentityFile) -ForegroundColor Red
         exit 1
     }
+    # 归一化为绝对路径，避免裸相对文件名让 Split-Path -Parent 返回空串
+    $IdentityFile = (Resolve-Path -LiteralPath $IdentityFile).ProviderPath
     $usingKey = $true
     $sshArgs += @('-i', $IdentityFile, '-o', 'IdentitiesOnly=yes')
     # 同目录下若存在已固定指纹的 known_hosts，则强制校验，避免首次连接的 yes/no 询问
-    $knownHosts = Join-Path (Split-Path -Parent $IdentityFile) 'known_hosts'
-    if (Test-Path -LiteralPath $knownHosts) {
-        $hostPattern = '(?m)^' + [regex]::Escape($Server) + '([\s,]|$)'
-        $pinned = (Get-Content -LiteralPath $knownHosts -Raw) -match $hostPattern
-        if ($pinned) {
-            $sshArgs += @('-o', ("UserKnownHostsFile={0}" -f $knownHosts))
-            $sshArgs += @('-o', 'StrictHostKeyChecking=yes')
+    $keyDir = Split-Path -Parent $IdentityFile
+    if (-not [string]::IsNullOrWhiteSpace($keyDir)) {
+        $knownHosts = Join-Path $keyDir 'known_hosts'
+        if (Test-Path -LiteralPath $knownHosts) {
+            # OpenSSH 对非 22 端口在 known_hosts 中写作 [host]:port，22 端口为裸 host
+            if ($SshPort -eq 22) { $hostKey = $Server } else { $hostKey = '[' + $Server + ']:' + $SshPort }
+            $hostPattern = '(?m)^' + [regex]::Escape($hostKey) + '([\s,]|$)'
+            $pinned = (Get-Content -LiteralPath $knownHosts -Raw) -match $hostPattern
+            if ($pinned) {
+                $sshArgs += @('-o', ("UserKnownHostsFile={0}" -f $knownHosts))
+                $sshArgs += @('-o', 'StrictHostKeyChecking=yes')
+            }
         }
     }
 }
@@ -193,6 +197,20 @@ if ($usingKey) {
 } else {
     Write-Host '未找到免密密钥，本次使用密码登录（按 README 配置一次即可免密）。' -ForegroundColor DarkYellow
 }
+
+if ($DryRun) {
+    $printArgs = $sshArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
+    Write-Host ('ssh ' + ($printArgs -join ' ')) -ForegroundColor Cyan
+    exit 0
+}
+
+# ---------- 后台看门狗：隧道就绪后自动打开浏览器 ----------
+$psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+if (-not (Test-Path -LiteralPath $psExe)) { $psExe = 'powershell.exe' }
+$quotedScript = '"' + $PSCommandPath + '"'
+$watchArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $quotedScript, '-WatchOnly', '-LocalPort', $LocalPort, '-WaitSeconds', $WaitSeconds)
+if ($NoBrowser) { $watchArgs += '-NoBrowser' }
+$watcher = Start-Process -FilePath $psExe -ArgumentList $watchArgs -PassThru -WindowStyle Hidden
 
 Write-Host ("正在建立 SSH 隧道：本地 127.0.0.1:{0}  →  {1}@{2} 的 127.0.0.1:{3}" -f $LocalPort, $User, $Server, $RemotePort) -ForegroundColor Cyan
 Write-Host '如果提示输入密码，请输入服务器登录密码；连接成功后会自动打开浏览器。' -ForegroundColor DarkGray
