@@ -30,6 +30,7 @@
 
 .PARAMETER IdentityFile
     可选，SSH 私钥路径（等价于 ssh -i）。
+    默认自动使用免密专用密钥 %LOCALAPPDATA%\TS3Panel\ssh\ts3panel_tunnel（存在时）。
 
 .PARAMETER WaitSeconds
     等待隧道就绪的最长秒数，默认 180。
@@ -159,8 +160,39 @@ $sshArgs = @(
     '-o', 'ServerAliveCountMax=3',
     '-o', 'ConnectTimeout=10'
 )
-if (-not [string]::IsNullOrWhiteSpace($IdentityFile)) { $sshArgs += @('-i', $IdentityFile) }
+# 未显式指定密钥时，自动使用本机免密专用密钥
+if ([string]::IsNullOrWhiteSpace($IdentityFile)) {
+    $defaultKeyDir = Join-Path $env:LOCALAPPDATA 'TS3Panel\ssh'
+    $defaultKey = Join-Path $defaultKeyDir 'ts3panel_tunnel'
+    if (Test-Path -LiteralPath $defaultKey) { $IdentityFile = $defaultKey }
+}
+
+$usingKey = $false
+if (-not [string]::IsNullOrWhiteSpace($IdentityFile)) {
+    if (-not (Test-Path -LiteralPath $IdentityFile)) {
+        Write-Host ("指定的私钥不存在：{0}" -f $IdentityFile) -ForegroundColor Red
+        exit 1
+    }
+    $usingKey = $true
+    $sshArgs += @('-i', $IdentityFile, '-o', 'IdentitiesOnly=yes')
+    # 同目录下若存在已固定指纹的 known_hosts，则强制校验，避免首次连接的 yes/no 询问
+    $knownHosts = Join-Path (Split-Path -Parent $IdentityFile) 'known_hosts'
+    if (Test-Path -LiteralPath $knownHosts) {
+        $hostPattern = '(?m)^' + [regex]::Escape($Server) + '([\s,]|$)'
+        $pinned = (Get-Content -LiteralPath $knownHosts -Raw) -match $hostPattern
+        if ($pinned) {
+            $sshArgs += @('-o', ("UserKnownHostsFile={0}" -f $knownHosts))
+            $sshArgs += @('-o', 'StrictHostKeyChecking=yes')
+        }
+    }
+}
 $sshArgs += ("{0}@{1}" -f $User, $Server)
+
+if ($usingKey) {
+    Write-Host ("已找到免密密钥：{0}" -f $IdentityFile) -ForegroundColor DarkGray
+} else {
+    Write-Host '未找到免密密钥，本次使用密码登录（按 README 配置一次即可免密）。' -ForegroundColor DarkYellow
+}
 
 Write-Host ("正在建立 SSH 隧道：本地 127.0.0.1:{0}  →  {1}@{2} 的 127.0.0.1:{3}" -f $LocalPort, $User, $Server, $RemotePort) -ForegroundColor Cyan
 Write-Host '如果提示输入密码，请输入服务器登录密码；连接成功后会自动打开浏览器。' -ForegroundColor DarkGray
