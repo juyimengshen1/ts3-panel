@@ -129,18 +129,28 @@ powershell -ExecutionPolicy Bypass -File .\deploy\ts3-panel-tunnel.ps1 -Server <
 
 脚本逻辑：本地端口已有可用面板则直接打开浏览器；否则启动 `ssh -N -L`（免密或按提示输入密码），后台轮询 `/api/health` 就绪后自动打开默认浏览器；按 Ctrl+C 或关窗口即断开。可用 `-LocalPort` / `-RemotePort` / `-SshPort` / `-IdentityFile` 调整参数，`-NoBrowser` 只建隧道不弹浏览器。
 
-**免密登录（推荐）**：脚本会自动使用专用密钥 `%LOCALAPPDATA%\TS3Panel\ssh\ts3panel_tunnel`（同目录的 `known_hosts` 固定了服务器主机指纹）。首次只需生成并安装一次：
+**免密登录（推荐）**：脚本会自动使用专用密钥 `%LOCALAPPDATA%\TS3Panel\ssh\ts3panel_tunnel`，同目录 `known_hosts` 里固定了服务器主机指纹时还会带上 `UserKnownHostsFile` + `StrictHostKeyChecking=yes`。首次按顺序做一次下面三步即可（命令按系统自带的 Windows PowerShell 5.1 编写；若在 PowerShell 7 下执行，第 1 步改用 `-N ""`，或去掉 `-N` 参数在提示口令时直接回车两次）：
 
 ```powershell
-# 1) 生成专用密钥（无口令）
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\TS3Panel\ssh" | Out-Null
-ssh-keygen -t ed25519 -a 100 -N "" -f "$env:LOCALAPPDATA\TS3Panel\ssh\ts3panel_tunnel"
+$keyDir = "$env:LOCALAPPDATA\TS3Panel\ssh"
+New-Item -ItemType Directory -Force $keyDir | Out-Null
 
-# 2) 把公钥追加到服务器（仅此一次需要输入服务器密码）
-type "$env:LOCALAPPDATA\TS3Panel\ssh\ts3panel_tunnel.pub" | ssh <user>@<your-server> "(printf '\n'; tr -d '\r') >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && echo KEY-INSTALLED"
+# 1) 生成专用密钥（无口令）。PS 5.1 传参时会丢弃空字符串，-N '""' 必须这样写；
+#    写成 -N "" 实际变成 -N -f ...，ssh-keygen 会报 Too many arguments 而不生成密钥
+ssh-keygen -t ed25519 -a 100 -N '""' -f "$keyDir\ts3panel_tunnel"
+
+# 2) 确认公钥存在且非空后再安装（仅此一次需要输入服务器密码；SSH 非 22 端口给 ssh 加 -p <port>）
+$pub = "$keyDir\ts3panel_tunnel.pub"
+if (-not (Test-Path -LiteralPath $pub) -or (Get-Item -LiteralPath $pub).Length -eq 0) { throw '公钥不存在或为空，请先完成第 1 步' }
+type $pub | ssh <user>@<your-server> "(printf '\n'; tr -d '\r') >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && echo KEY-INSTALLED"
+
+# 3) 把服务器主机公钥写入专用 known_hosts（非 22 端口把 -p 后的值改成本地 -SshPort 的值）
+$kh = "$keyDir\known_hosts"
+ssh-keyscan -p 22 -t ed25519 <your-server> | Set-Content -Encoding ascii $kh
+ssh-keygen -lf $kh   # 指纹必须与服务器上 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub 的输出一致
 ```
 
-完成后再次运行脚本即全程免密；若没有专用密钥，脚本会回退到密码登录，也可用 `-IdentityFile <path>` 指定其他私钥。
+第 3 步的指纹请通过可信渠道与服务器实际指纹核对后再保留该文件（`ssh-keyscan` 只负责取回公钥，不建立信任）。完成后再次运行脚本即全程免密、不再出现 yes/no 询问；若没有专用密钥，脚本会回退到密码登录，也可用 `-IdentityFile <path>` 指定其他私钥。`-DryRun` 只打印最终 ssh 命令、不建立连接，便于排查参数。
 
 **方式二：域名反向代理**（有域名/证书时）
 
